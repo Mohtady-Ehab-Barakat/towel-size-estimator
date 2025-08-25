@@ -1,0 +1,14 @@
+# Python cache and virtual environment
+__pycache__/
+venv/
+
+# Image files
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Debug / temp artifacts
+*.tmp
+*.log
+.gradio/
