@@ -107,4 +107,4 @@ This launches a local web server with a browser-based interface where you can up
 
 ## License
 
-This project is released under the MIT License. See [LICENSE](LICENSE) for details.
+This project is released under the Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) License. See [LICENSE](LICENSE) for details.
