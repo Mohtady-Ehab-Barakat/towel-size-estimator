@@ -30,8 +30,6 @@ cd towel-size-estimator
 pip install -r requirements.txt
 ```
 
-> Note: The project uses `ultralytics` (for SAM), `opencv-python`, `numpy`, and `gradio`.
-
 ---
 
 ## Usage (Command Line)

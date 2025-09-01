@@ -75,6 +75,53 @@ def draw_rect_debug(base_img, box_pts, out_path):
     cv2.drawContours(dbg, [box_pts], 0, (255, 0, 0), 2)
     cv2.imwrite(out_path, dbg)
 
+
+
+
+def _order_quad_pts(pts: np.ndarray) -> np.ndarray:
+    """
+    Order 4 points of a convex quad as: top-left, top-right, bottom-right, bottom-left.
+    pts: (4,2) int/float array
+    """
+    pts = pts.astype(np.float32)
+    s = pts.sum(axis=1)
+    diff = np.diff(pts, axis=1).ravel()
+
+    tl = pts[np.argmin(s)]
+    br = pts[np.argmax(s)]
+    tr = pts[np.argmin(diff)]
+    bl = pts[np.argmax(diff)]
+    return np.array([tl, tr, br, bl], dtype=np.float32)
+
+def crop_rotated_rect(src_bgr: np.ndarray, box_pts: np.ndarray, out_path: str) -> np.ndarray:
+    """
+    Perspective-crop the region defined by a rotated rectangle (its 4 corner points).
+    Saves the cropped image to `out_path` and returns it.
+    """
+    # Order the box points
+    src = _order_quad_pts(box_pts)
+
+    # Compute target rectangle size (width = top edge length, height = left edge length)
+    widthA = np.linalg.norm(src[1] - src[0])  # top
+    widthB = np.linalg.norm(src[2] - src[3])  # bottom
+    heightA = np.linalg.norm(src[3] - src[0]) # left
+    heightB = np.linalg.norm(src[2] - src[1]) # right
+
+    W = int(round(max(widthA, widthB)))
+    H = int(round(max(heightA, heightB)))
+
+    # Guard against degenerate sizes
+    W = max(W, 1)
+    H = max(H, 1)
+
+    dst = np.array([[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]], dtype=np.float32)
+
+    M = cv2.getPerspectiveTransform(src, dst)
+    crop = cv2.warpPerspective(src_bgr, M, (W, H))
+
+    cv2.imwrite(out_path, crop)
+    return crop
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ruler", required=True, help="Path to the ruler image (20 cm)")
@@ -92,7 +139,6 @@ def main():
     ruler_mask, _ = predict_mask(model, args.ruler, ruler_im, use_neg_corners=(not args.no_neg))
     save_mask_and_overlay(ruler_im, ruler_mask, "ruler_mask.png", "ruler_overlay.png")
     R_L_px, R_W_px, R_box = min_area_rect_dims(ruler_mask)
-    # Use the longer side of the ruler rectangle as the 20 cm span
     px_per_cm = R_L_px / args.ruler_cm
     if px_per_cm <= 0:
         raise SystemExit("Invalid px_per_cm computed.")
@@ -105,15 +151,17 @@ def main():
     T_L_px, T_W_px, T_box = min_area_rect_dims(towel_mask)
     draw_rect_debug(overlay, T_box, "towel_rect_debug.png")
 
+    # NEW: crop the rotated rectangle region from the original towel image
+    crop_rotated_rect(towel_im, T_box, "towel_crop.png")
+
     T_L_cm = T_L_px / px_per_cm
     T_W_cm = T_W_px / px_per_cm
-
-    # Enforce length ≥ width in the final print
     L_cm, W_cm = (T_L_cm, T_W_cm) if T_L_cm >= T_W_cm else (T_W_cm, T_L_cm)
 
     print(f"[Towel] Pixel L×W: {T_L_px:.1f} × {T_W_px:.1f} px")
     print(f"[Towel] Estimated size: {L_cm:.1f} cm × {W_cm:.1f} cm")
-    print("Wrote ruler_mask.png, ruler_overlay.png, towel_mask.png, towel_overlay.png, towel_rect_debug.png")
+    print("Wrote ruler_mask.png, ruler_overlay.png, towel_mask.png, towel_overlay.png, towel_rect_debug.png, towel_crop.png")
 
 if __name__ == "__main__":
     main()
+
